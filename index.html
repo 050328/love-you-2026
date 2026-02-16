@@ -1,0 +1,440 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Our Story</title>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Noto+Serif+SC:wght@300;700&display=swap');
+
+        :root {
+            --bg-color: #050505;
+            --accent: #ff3b30; 
+        }
+
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+
+        body {
+            background-color: var(--bg-color);
+            font-family: 'Noto Serif SC', serif;
+            overflow: hidden; 
+            height: 100vh;
+            color: #fff;
+            user-select: none;
+            -webkit-user-select: none;
+        }
+
+        /* --- 视觉特效层 --- */
+        .film-grain {
+            position: fixed;
+            top: 0; left: 0; width: 100%; height: 100%;
+            pointer-events: none;
+            z-index: 99;
+            opacity: 0.05;
+            background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noiseFilter'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.65' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noiseFilter)'/%3E%3C/svg%3E");
+        }
+
+        .vignette {
+            position: fixed;
+            top: 0; left: 0; width: 100%; height: 100%;
+            pointer-events: none;
+            z-index: 98;
+            background: radial-gradient(circle, rgba(0,0,0,0) 50%, rgba(0,0,0,0.6) 100%);
+        }
+
+        #interactive-canvas {
+            position: fixed;
+            top: 0; left: 0; width: 100%; height: 100%;
+            z-index: 100;
+            pointer-events: none; 
+        }
+
+        /* --- 最终祝福语弹窗 (替换原本的 alert) --- */
+        #final-message {
+            position: fixed;
+            top: 50%; left: 50%;
+            transform: translate(-50%, -50%) scale(0.8);
+            background: rgba(20, 20, 20, 0.9);
+            padding: 30px 40px;
+            border-radius: 15px;
+            border: 1px solid rgba(255, 215, 0, 0.3);
+            text-align: center;
+            z-index: 1000;
+            opacity: 0;
+            pointer-events: none;
+            transition: all 0.5s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+            box-shadow: 0 10px 30px rgba(0,0,0,0.5);
+        }
+        #final-message.show {
+            opacity: 1;
+            transform: translate(-50%, -50%) scale(1);
+            pointer-events: auto;
+        }
+        #final-message h1 {
+            color: #ffd700;
+            font-size: 1.8rem;
+            margin-bottom: 10px;
+            text-shadow: 0 0 10px rgba(255, 215, 0, 0.5);
+        }
+        #final-message p {
+            color: #ddd;
+            font-size: 1rem;
+        }
+
+        /* --- 主容器 --- */
+        .scroll-container {
+            height: 100vh;
+            overflow-y: scroll;
+            scroll-snap-type: y mandatory;
+            scroll-behavior: smooth;
+        }
+
+        section {
+            height: 100vh;
+            width: 100vw;
+            scroll-snap-align: start;
+            position: relative;
+            overflow: hidden;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+        }
+
+        .img-bg {
+            position: absolute;
+            top: 0; left: 0; width: 100%; height: 100%;
+            object-fit: cover;
+            opacity: 0;
+            transform: scale(1.2);
+            transition: opacity 1s ease, transform 8s ease; 
+            filter: grayscale(30%) contrast(1.1); 
+        }
+
+        section.active .img-bg {
+            opacity: 1;
+            transform: scale(1);
+        }
+
+        .text-box {
+            position: relative;
+            z-index: 10;
+            text-align: center;
+            width: 85%;
+            mix-blend-mode: hard-light; 
+        }
+
+        h2 {
+            font-size: 2.2rem;
+            font-weight: 700;
+            margin-bottom: 15px;
+            text-shadow: 0 5px 15px rgba(0,0,0,0.8);
+            letter-spacing: 3px;
+            opacity: 0;
+            transform: translateY(20px);
+            transition: all 0.8s ease;
+        }
+
+        p {
+            font-size: 1.1rem;
+            line-height: 1.8;
+            text-shadow: 0 2px 8px rgba(0,0,0,0.9);
+            min-height: 3rem; 
+            font-weight: 300;
+        }
+        
+        .cursor::after {
+            content: '|';
+            animation: blink 1s infinite;
+        }
+
+        @keyframes blink { 0%, 100% { opacity: 1; } 50% { opacity: 0; } }
+
+        section.active h2 { opacity: 1; transform: translateY(0); }
+
+        .progress-bar {
+            position: fixed;
+            top: 0; left: 0; height: 3px; background: #fff;
+            width: 0%; z-index: 200;
+            transition: width 0.3s;
+            box-shadow: 0 0 10px rgba(255,255,255,0.5);
+        }
+
+        .arrow-hint {
+            position: absolute;
+            bottom: 30px;
+            left: 50%;
+            transform: translateX(-50%);
+            z-index: 20;
+            animation: float 2s infinite;
+            opacity: 0.8;
+        }
+        @keyframes float { 0%,100%{transform:translate(-50%,0)} 50%{transform:translate(-50%,-10px)} }
+
+        .btn-love {
+            margin-top: 30px;
+            padding: 12px 30px;
+            background: rgba(255, 59, 48, 0.8);
+            border: 1px solid rgba(255,255,255,0.3);
+            border-radius: 50px;
+            color: white;
+            font-size: 1rem;
+            backdrop-filter: blur(5px);
+            cursor: pointer;
+            opacity: 0;
+            transform: scale(0.8);
+            transition: all 0.5s;
+        }
+        section.active .btn-love { opacity: 1; transform: scale(1); transition-delay: 2s; }
+        .btn-love:active { transform: scale(0.95); }
+        .btn-love.disabled { background: #555; pointer-events: none; } /* 禁用状态 */
+
+    </style>
+</head>
+<body>
+
+    <div class="film-grain"></div>
+    <div class="vignette"></div>
+    <canvas id="interactive-canvas"></canvas>
+    <div class="progress-bar" id="progress"></div>
+
+    <!-- 漂亮的祝福卡片 -->
+    <div id="final-message">
+        <h1>✨ 新春快乐 ✨</h1>
+        <p>愿所有的美好都如期而至</p>
+        <p style="font-size: 0.8rem; margin-top: 10px; color: #888;">(点击任意处关闭)</p>
+    </div>
+
+    <div class="scroll-container" id="container">
+        <!-- P1 -->
+        <section data-index="0">
+            <img src="1.jpg" class="img-bg">
+            <div class="text-box">
+                <h2>Hey, You</h2>
+                <p id="type-0"></p>
+            </div>
+            <div class="arrow-hint">
+                <svg width="24" height="24" viewBox="0 0 24 24" fill="white"><path d="M7.41 8.59L12 13.17l4.59-4.58L18 10l-6 6-6-6 1.41-1.41z"/></svg>
+            </div>
+        </section>
+
+        <!-- P2 -->
+        <section data-index="1">
+            <img src="2.jpg" class="img-bg">
+            <div class="text-box">
+                <h2>我们</h2>
+                <p id="type-1"></p>
+            </div>
+        </section>
+
+        <!-- P3 -->
+        <section data-index="2">
+            <img src="3.jpg" class="img-bg">
+            <div class="text-box">
+                <h2>怪表情</h2>
+                <p id="type-2"></p>
+            </div>
+        </section>
+
+        <!-- P4 -->
+        <section data-index="3">
+            <img src="4.jpg" class="img-bg">
+            <div class="text-box">
+                <h2>日常</h2>
+                <p id="type-3"></p>
+            </div>
+        </section>
+
+        <!-- P5 -->
+        <section data-index="4">
+            <img src="5.jpg" class="img-bg">
+            <div class="text-box">
+                <h2>依赖</h2>
+                <p id="type-4"></p>
+            </div>
+        </section>
+
+        <!-- P6 -->
+        <section data-index="5">
+            <img src="6.jpg" class="img-bg">
+            <div class="text-box">
+                <h2>凝视</h2>
+                <p id="type-5"></p>
+            </div>
+        </section>
+
+        <!-- P7 -->
+        <section data-index="6">
+            <img src="7.jpg" class="img-bg">
+            <div class="text-box">
+                <h2 style="color:#ff3b30">新春快乐</h2>
+                <p id="type-6"></p>
+                <div class="btn-love" id="loveBtn" onclick="fireWorks()">点这里 接受爱意</div>
+            </div>
+        </section>
+    </div>
+
+    <script>
+        const texts = [
+            "这一年，全是关于你的记忆",
+            "不管世界怎么吵闹，你在身边就很安静",
+            "每次看这张都想笑，哈哈哈哈哈",
+            "超绝美颜，不接受反驳",
+            "谢谢你包容我所有的奇奇怪怪",
+            "你看镜头的样子，是我眼里的风景",
+            "2026年，也要继续做我的小朋友\n爱你一年又一年"
+        ];
+
+        function typeWriter(elementId, text) {
+            const el = document.getElementById(elementId);
+            if(el.dataset.typed === "true") return; // 防止重复打印
+            
+            el.innerHTML = '';
+            el.classList.add('cursor');
+            let i = 0;
+            const lines = text.split('\n');
+            
+            function type() {
+                const currentText = text.slice(0, i+1).replace(/\n/g, '<br>');
+                el.innerHTML = currentText;
+                
+                if (i < text.length) {
+                    i++;
+                    setTimeout(type, 100);
+                } else {
+                    el.classList.remove('cursor');
+                    el.dataset.typed = "true";
+                }
+            }
+            type();
+        }
+
+        const sections = document.querySelectorAll('section');
+        const observer = new IntersectionObserver((entries) => {
+            entries.forEach(entry => {
+                if (entry.isIntersecting) {
+                    entry.target.classList.add('active');
+                    const idx = entry.target.getAttribute('data-index');
+                    typeWriter(`type-${idx}`, texts[idx]);
+                    const progress = ((parseInt(idx) + 1) / sections.length) * 100;
+                    document.getElementById('progress').style.width = `${progress}%`;
+                } else {
+                    entry.target.classList.remove('active');
+                    // 可选：滑出去后重置文字状态，如果想每次回来都重打，把下面这行取消注释
+                    // document.getElementById(`type-${entry.target.getAttribute('data-index')}`).dataset.typed = "false";
+                }
+            });
+        }, { threshold: 0.5 });
+
+        sections.forEach(s => observer.observe(s));
+
+        // --- 性能优化后的粒子系统 ---
+        const canvas = document.getElementById('interactive-canvas');
+        const ctx = canvas.getContext('2d');
+        let width, height;
+        let hearts = [];
+        const MAX_HEARTS = 100; // 限制屏幕最大爱心数，防止卡顿
+
+        function resize() {
+            width = window.innerWidth;
+            height = window.innerHeight;
+            canvas.width = width;
+            canvas.height = height;
+        }
+        window.addEventListener('resize', resize);
+        resize();
+
+        class Heart {
+            constructor(x, y, isExplosion = false) {
+                this.x = x;
+                this.y = y;
+                this.size = Math.random() * 20 + 10;
+                // 爆炸模式速度更快
+                const speed = isExplosion ? 15 : 4;
+                const angle = Math.random() * Math.PI * 2;
+                
+                // 如果是爆炸，向四面八方扩散；如果是点击，稍微向上飘
+                if(isExplosion) {
+                    this.speedX = Math.cos(angle) * Math.random() * speed;
+                    this.speedY = Math.sin(angle) * Math.random() * speed;
+                } else {
+                    this.speedX = Math.random() * 4 - 2;
+                    this.speedY = Math.random() * -4 - 2;
+                }
+                
+                this.gravity = 0.2;
+                this.opacity = 1;
+                this.rotation = Math.random() * 360;
+                this.emoji = ['❤️', '✨', '💖', '🥰', '🧨'][Math.floor(Math.random() * 5)];
+            }
+            update() {
+                this.x += this.speedX;
+                this.y += this.speedY;
+                this.speedY += this.gravity;
+                this.opacity -= 0.015; // 消失得稍微快一点，释放内存
+                this.rotation += 2;
+            }
+            draw() {
+                ctx.globalAlpha = this.opacity;
+                ctx.font = `${this.size}px serif`;
+                ctx.save();
+                ctx.translate(this.x, this.y);
+                ctx.rotate(this.rotation * Math.PI / 180);
+                ctx.fillText(this.emoji, 0, 0);
+                ctx.restore();
+                ctx.globalAlpha = 1;
+            }
+        }
+
+        function animate() {
+            ctx.clearRect(0, 0, width, height);
+            
+            // 性能保护：如果爱心太多，删掉最早的
+            if (hearts.length > MAX_HEARTS) {
+                hearts.splice(0, hearts.length - MAX_HEARTS);
+            }
+
+            for (let i = 0; i < hearts.length; i++) {
+                hearts[i].update();
+                hearts[i].draw();
+                if (hearts[i].opacity <= 0) {
+                    hearts.splice(i, 1);
+                    i--;
+                }
+            }
+            requestAnimationFrame(animate);
+        }
+        animate();
+
+        // 任意点击爆一点点爱心
+        document.addEventListener('click', (e) => {
+            // 忽略按钮点击，避免重复触发
+            if(e.target.id === 'loveBtn') return;
+            if(e.target.closest('#final-message')) {
+                document.getElementById('final-message').classList.remove('show');
+                return;
+            }
+
+            for(let i=0; i<3; i++) { // 每次点击只生成3个，更轻量
+                hearts.push(new Heart(e.clientX, e.clientY));
+            }
+        });
+
+        // 终极大招：优化后的烟花
+        function fireWorks() {
+            const btn = document.getElementById('loveBtn');
+            btn.innerHTML = "❤️ 已接收 ❤️";
+            btn.classList.add('disabled'); // 禁用按钮防止狂点
+
+            // 一次性生成50个爱心（而不是无限生成），位置在屏幕中心
+            for(let i=0; i<50; i++) {
+                hearts.push(new Heart(width/2, height/2, true));
+            }
+
+            // 延迟一点点显示文字卡片
+            setTimeout(() => {
+                document.getElementById('final-message').classList.add('show');
+            }, 800);
+        }
+    </script>
+</body>
+</html>
